@@ -180,6 +180,14 @@ function Hero() {
       raf = 0;
       const progress = Math.min(1, Math.max(0, window.scrollY / window.innerHeight));
       el.style.setProperty('--hero-progress', progress.toFixed(4));
+      // Phone browsers paint the status bar and the space round their
+      // toolbars with the page colour (or theme-color). Match the hero's sky
+      // while it fills the screen, the paper colour after.
+      const atHero = window.scrollY < window.innerHeight * 0.15;
+      if (document.documentElement.classList.contains('at-hero') !== atHero) {
+        document.documentElement.classList.toggle('at-hero', atHero);
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', atHero ? '#cfe08c' : '#ffffff');
+      }
     };
 
     const onScroll = () => {

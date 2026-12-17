@@ -104,7 +104,8 @@ html.cursor-away .cursor-dot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.1rem clamp(1.5rem, 5vw, 4rem);
+  padding: calc(1.1rem + env(safe-area-inset-top)) max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-right)) 1.1rem
+    max(clamp(1.5rem, 5vw, 4rem), env(safe-area-inset-left));
   background: transparent;
   transition: background 0.35s ease, border-color 0.35s ease;
   border-bottom: 1px solid transparent;
@@ -208,9 +209,17 @@ html.cursor-away .cursor-dot {
 }
 
 /* Hero */
+/* Sky colour behind the phone status bar while the hero fills the screen. */
+html.at-hero,
+html.at-hero body {
+  background: #cfe08c;
+}
+
 .hero {
   position: relative;
-  height: 100vh;
+  /* viewport-fit=cover lets the page run under the status bar and the
+     toolbar; the hero reaches into both so no paper shows round it. */
+  height: calc(100vh + env(safe-area-inset-top) + env(safe-area-inset-bottom));
   min-height: 560px;
   display: flex;
   align-items: flex-start;
