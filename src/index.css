@@ -228,6 +228,14 @@ html.at-hero body {
   background: #101012;
   --hero-progress: 0;
 }
+/* iPhone Safari's floating toolbar sits over the page, and 100vh stops at
+   its top edge, so the next section showed through under it. Run the hero
+   a little past the bottom of the screen on touch phones. */
+@media (hover: none) and (max-width: 960px) {
+  .hero {
+    height: calc(100lvh + env(safe-area-inset-bottom) + 4.5rem);
+  }
+}
 
 .hero__bg {
   position: absolute;
