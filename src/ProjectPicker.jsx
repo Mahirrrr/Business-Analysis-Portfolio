@@ -159,13 +159,20 @@ export default function ProjectPicker({ answers, setAnswers }) {
     const el = cardRef.current;
     const onKey = (e) => {
       if (picked) return;
-      // Listen when focus is in the card, or nothing has focus and the card is on screen.
+      // Listen when focus is in the card, or when the card is mostly on
+      // screen and focus isn't somewhere that needs these keys itself (a
+      // text field, the Pokémon screen). A click elsewhere on the page leaves
+      // focus on that link or button, which used to switch the keys off
+      // until a first answer moved focus into the card.
       const active = document.activeElement;
       const inCard = el.contains(active);
+      let onControl = false;
       if (!inCard) {
-        if (active && active !== document.body) return;
+        if (active?.closest?.('input, textarea, select, [contenteditable="true"], [role="application"], dialog')) return;
         const r = el.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > window.innerHeight) return;
+        const seen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+        if (seen < Math.min(r.height, window.innerHeight) * 0.5) return;
+        onControl = !!active?.closest?.('a, button');
       }
       if (document.activeElement === otherRef.current) {
         if (e.key === 'Enter') chooseOther();
@@ -179,13 +186,14 @@ export default function ProjectPicker({ answers, setAnswers }) {
       const n = Number(e.key);
       if (n >= 1 && n <= q.options.length) return choose(q.options[n - 1]);
       if (n === q.options.length + 1) return otherRef.current?.focus();
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setFocus((f) => (f + 1) % optionCount);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setFocus((f) => (f - 1 + optionCount) % optionCount);
-      } else if (e.key === 'Enter' && inCard) {
+        const d = e.key === 'ArrowDown' ? 1 : -1;
+        setFocus((f) => (f + d + optionCount) % optionCount);
+        // Take focus so Enter answers here rather than pressing whatever
+        // link or button was clicked last.
+        if (!inCard) el.focus({ preventScroll: true });
+      } else if (e.key === 'Enter' && !onControl) {
         e.preventDefault();
         if (focus < q.options.length) choose(q.options[focus]);
         else otherRef.current?.focus();

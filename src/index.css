@@ -1557,12 +1557,16 @@ html.at-hero body {
 .best__grid {
   display: grid;
   padding-top: 16px;
+  container-type: inline-size;
+  transition: grid-template-columns 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .slab {
   --fx: 50%;
   --fy: 50%;
   position: relative;
-  width: calc(var(--spread, 1.75) * 100%);
+  /* Every card is one open column wide; the narrow columns show its left
+     strip and the next card covers the rest. */
+  width: calc(100cqw * var(--spread) / (var(--n) - 1 + var(--spread)));
   font: inherit;
   color: inherit;
   text-align: left;
@@ -1580,9 +1584,6 @@ html.at-hero body {
   flex-direction: column;
   gap: 8px;
 }
-.slab:last-child {
-  width: 100%;
-}
 .slab.is-up,
 .slab:focus-visible {
   z-index: 10;
@@ -1595,6 +1596,37 @@ html.at-hero body {
 .slab:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
+}
+/* Hold to move: the card lifts into a floating copy; its slot stays as a
+   faint gap until it lands. */
+.slab {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.slab.is-carried {
+  opacity: 0.22;
+  filter: grayscale(1);
+  transition: opacity 0.2s ease;
+}
+.slab-carry {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  pointer-events: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.slab-carry.is-lifted {
+  transform: scale(1.04) rotate(-1.5deg);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px #cfcec8,
+    0 34px 60px -20px rgba(20, 20, 20, 0.45);
+}
+.slab-carry.is-dropping {
+  transform: none;
+  transition: left 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.3s ease, height 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
 }
 .slab__grade {
   display: flex;
@@ -2612,30 +2644,149 @@ html.has-modal {
   z-index: 15;
 }
 /* Drag handles on the right edge, bottom edge and corner. */
+/* Resize handles: thin strips on every edge and squares at the corners,
+   invisible on desktop apart from the macOS resize cursor. */
+.fdr__frame {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
 .fdr__resize {
   position: absolute;
-  z-index: 3;
+  pointer-events: auto;
+  touch-action: none;
 }
-.fdr__resize--r {
-  top: 20px;
-  right: 0;
-  bottom: 20px;
-  width: 8px;
-  cursor: ew-resize;
-}
-.fdr__resize--b {
-  left: 20px;
-  right: 20px;
-  bottom: 0;
-  height: 8px;
+.fdr__resize--n,
+.fdr__resize--s {
+  left: 18px;
+  right: 18px;
+  height: 7px;
   cursor: ns-resize;
 }
-.fdr__resize--rb {
-  right: 0;
-  bottom: 0;
-  width: 20px;
-  height: 20px;
-  cursor: nwse-resize;
+.fdr__resize--n { top: 0; }
+.fdr__resize--s { bottom: 0; }
+.fdr__resize--e,
+.fdr__resize--w {
+  top: 18px;
+  bottom: 18px;
+  width: 7px;
+  cursor: ew-resize;
+}
+.fdr__resize--e { right: 0; }
+.fdr__resize--w { left: 0; }
+.fdr__resize--ne,
+.fdr__resize--nw,
+.fdr__resize--se,
+.fdr__resize--sw {
+  width: 18px;
+  height: 18px;
+}
+.fdr__resize--nw { top: 0; left: 0; cursor: nwse-resize; }
+.fdr__resize--se { bottom: 0; right: 0; cursor: nwse-resize; }
+.fdr__resize--ne { top: 0; right: 0; cursor: nesw-resize; }
+.fdr__resize--sw { bottom: 0; left: 0; cursor: nesw-resize; }
+
+/* The custom cursor dot hides the system cursor everywhere; over a handle
+   (and while resizing) show the real resize arrows instead. */
+html.has-cursor-dot:not(.has-modal) .fdr__resize--n,
+html.has-cursor-dot:not(.has-modal) .fdr__resize--s { cursor: ns-resize !important; }
+html.has-cursor-dot:not(.has-modal) .fdr__resize--e,
+html.has-cursor-dot:not(.has-modal) .fdr__resize--w { cursor: ew-resize !important; }
+html.has-cursor-dot:not(.has-modal) .fdr__resize--nw,
+html.has-cursor-dot:not(.has-modal) .fdr__resize--se { cursor: nwse-resize !important; }
+html.has-cursor-dot:not(.has-modal) .fdr__resize--ne,
+html.has-cursor-dot:not(.has-modal) .fdr__resize--sw { cursor: nesw-resize !important; }
+html.has-cursor-dot body.fdr-resizing,
+html.has-cursor-dot body.fdr-resizing * {
+  cursor: var(--rz-cursor) !important;
+}
+html:has(.fdr__resize:hover) .cursor-dot,
+html:has(body.fdr-resizing) .cursor-dot {
+  display: none !important;
+}
+
+/* Phones: the handles only exist in crop mode (hold an edge). Then they
+   become accent brackets at the corners and bars on the sides, with big
+   hit areas, and the window gets a macOS-blue outline. */
+@media (hover: none), (max-width: 700px) {
+  .fdr {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .fdr:not(.is-cropping) .fdr__frame {
+    display: none;
+  }
+  .fdr.is-cropping .fdr__frame {
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px #0a84ff;
+    animation: fdr-crop-in 0.25s ease-out;
+  }
+  .fdr.is-cropping .fdr__resize--n,
+  .fdr.is-cropping .fdr__resize--s {
+    left: 44px;
+    right: 44px;
+    height: 36px;
+  }
+  .fdr.is-cropping .fdr__resize--e,
+  .fdr.is-cropping .fdr__resize--w {
+    top: 44px;
+    bottom: 44px;
+    width: 36px;
+  }
+  .fdr.is-cropping .fdr__resize--ne,
+  .fdr.is-cropping .fdr__resize--nw,
+  .fdr.is-cropping .fdr__resize--se,
+  .fdr.is-cropping .fdr__resize--sw {
+    width: 48px;
+    height: 48px;
+  }
+  .fdr.is-cropping .fdr__resize::after {
+    content: '';
+    position: absolute;
+    background: #0a84ff;
+    border-radius: 3px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  }
+  .fdr.is-cropping .fdr__resize--n::after { top: 6px; left: 50%; width: 34px; height: 4px; margin-left: -17px; }
+  .fdr.is-cropping .fdr__resize--s::after { bottom: 6px; left: 50%; width: 34px; height: 4px; margin-left: -17px; }
+  .fdr.is-cropping .fdr__resize--e::after { right: 6px; top: 50%; height: 34px; width: 4px; margin-top: -17px; }
+  .fdr.is-cropping .fdr__resize--w::after { left: 6px; top: 50%; height: 34px; width: 4px; margin-top: -17px; }
+  /* Corner brackets: an L drawn with two borders. */
+  .fdr.is-cropping .fdr__resize--nw::after,
+  .fdr.is-cropping .fdr__resize--ne::after,
+  .fdr.is-cropping .fdr__resize--sw::after,
+  .fdr.is-cropping .fdr__resize--se::after {
+    width: 24px;
+    height: 24px;
+    background: none;
+    box-shadow: none;
+    border: 0 solid #0a84ff;
+    border-radius: 0;
+  }
+  .fdr.is-cropping .fdr__resize--nw::after { top: 6px; left: 6px; border-top-width: 4px; border-left-width: 4px; border-top-left-radius: 14px; }
+  .fdr.is-cropping .fdr__resize--ne::after { top: 6px; right: 6px; border-top-width: 4px; border-right-width: 4px; border-top-right-radius: 14px; }
+  .fdr.is-cropping .fdr__resize--sw::after { bottom: 6px; left: 6px; border-bottom-width: 4px; border-left-width: 4px; border-bottom-left-radius: 14px; }
+  .fdr.is-cropping .fdr__resize--se::after { bottom: 6px; right: 6px; border-bottom-width: 4px; border-right-width: 4px; border-bottom-right-radius: 14px; }
+}
+.fdr__done {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 46px;
+  transform: translateX(-50%);
+  height: 32px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #0a84ff;
+  color: #fff;
+  font: 600 13px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+@keyframes fdr-crop-in {
+  from { box-shadow: inset 0 0 0 6px rgba(10, 132, 255, 0); }
 }
 /* Full screen: the window takes over the viewport, nav included. */
 .fdr.fdr--full {

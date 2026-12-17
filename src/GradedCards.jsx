@@ -18,7 +18,7 @@ function Scene({ project, visible }) {
 
 // One graded slab. Cards overlap in a row on desktop; hover or focus lifts a
 // card to the front. The foil follows the cursor; nothing tilts.
-function Slab({ project, onOpen, up }) {
+function Slab({ project, onOpen, up, i, carried }) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
   const g = project.graded;
@@ -42,7 +42,8 @@ function Slab({ project, onOpen, up }) {
     <button
       type="button"
       ref={ref}
-      className={`slab${up ? ' is-up' : ''}${visible ? '' : ' is-offscreen'}${g.light ? ' slab--light' : ''}`}
+      data-i={i}
+      className={`slab${up ? ' is-up' : ''}${carried ? ' is-carried' : ''}${visible ? '' : ' is-offscreen'}${g.light ? ' slab--light' : ''}`}
       onPointerMove={onMove}
       onClick={() => onOpen(project)}
       aria-label={`${project.short}: ${g.grade}. Open field notes`}
@@ -72,35 +73,200 @@ function Slab({ project, onOpen, up }) {
 // Width of one card, in columns: the others peek out from under it.
 const SPREAD = 3.2;
 
-// The hand of best-work cards that sits beside About Me.
+// The hand of best-work cards that sits beside About Me. The pulled card's
+// column opens to a full card's width and the rest close to strips, so the
+// cards either side of it stay in view instead of hiding underneath.
 export default function BestHand({ items, onOpen }) {
-  // The pulled card is picked by which column the pointer is over, not by
-  // which card is on top. A raised card covers its neighbours' strips, so
-  // plain :hover would stay stuck on it while the pointer moves right.
+  const n = items.length;
   const [up, setUp] = useState(-1);
+  // Hold a card to pick it up (mouse or finger), carry it anywhere, and
+  // drop it on another card's place to reorder the hand. Elsewhere it
+  // flies back to its slot.
+  const [order, setOrder] = useState(() => items.map((_, i) => i));
+  const [carry, setCarry] = useState(-1); // item index being carried
+  const gridRef = useRef(null);
+  const drag = useRef(null);
+  const carriedPos = carry >= 0 ? order.indexOf(carry) : -1;
+  // The open column: the carried card's empty slot, else the hovered card,
+  // else (at rest) the last card.
+  const wide = carriedPos >= 0 ? carriedPos : up >= 0 ? up : n - 1;
+
+  // Pick by position in the layout the hand is heading to: the open column
+  // is SPREAD strips wide. Moving off either side of it opens the neighbour
+  // under the pointer, so a sweep left or right never stalls or flickers.
   const pick = (e) => {
-    if (e.pointerType !== 'mouse' || !finePointer() || window.innerWidth <= 960) return;
+    if (carry >= 0 || e.pointerType !== 'mouse' || !finePointer() || window.innerWidth <= 960) return;
     const r = e.currentTarget.getBoundingClientRect();
-    const col = r.width / (items.length - 1 + SPREAD);
-    setUp(Math.max(0, Math.min(items.length - 1, Math.floor((e.clientX - r.left) / col))));
+    const col = r.width / (n - 1 + SPREAD);
+    let x = e.clientX - r.left;
+    let i = 0;
+    for (; i < n - 1; i++) {
+      const w = i === wide ? SPREAD * col : col;
+      if (x < w) break;
+      x -= w;
+    }
+    if (i !== up) setUp(i);
   };
+
+  const lift = (el, idx, x, y) => {
+    const r = el.getBoundingClientRect();
+    const clone = el.cloneNode(true);
+    clone.classList.remove('is-up', 'is-carried');
+    clone.classList.add('slab-carry');
+    clone.setAttribute('aria-hidden', 'true');
+    clone.removeAttribute('data-i');
+    Object.assign(clone.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    document.body.appendChild(clone);
+    requestAnimationFrame(() => clone.classList.add('is-lifted'));
+    drag.current = { clone, idx, gx: x - r.left, gy: y - r.top, before: order, x, y, raf: 0 };
+    // On phones the hand is a scrolling row: near either side of the screen
+    // it scrolls along so cards off screen can be reached.
+    const edge = () => {
+      const d = drag.current;
+      if (!d) return;
+      const g = gridRef.current;
+      const v = d.x < 44 ? -6 : d.x > window.innerWidth - 44 ? 6 : 0;
+      if (v && g && g.scrollWidth > g.clientWidth) {
+        g.scrollLeft += v;
+        carryTo(d.x, d.y);
+      }
+      d.raf = requestAnimationFrame(edge);
+    };
+    drag.current.raf = requestAnimationFrame(edge);
+    document.body.classList.add('is-dragging');
+    setCarry(idx);
+    // Letting go mustn't also open the card.
+    const eat = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    drag.current.eat = eat;
+    window.addEventListener('click', eat, true);
+  };
+
+  const carryTo = (x, y) => {
+    const d = drag.current;
+    if (!d) return;
+    d.x = x;
+    d.y = y;
+    d.clone.style.left = `${x - d.gx}px`;
+    d.clone.style.top = `${y - d.gy}px`;
+    // Topmost card under the finger; the empty slot sits on top of its
+    // neighbours, so resting over it changes nothing (no flip-flopping).
+    let target = null;
+    for (const el of document.elementsFromPoint(x, y)) {
+      const s = el.closest?.('.slab');
+      if (s && gridRef.current?.contains(s)) {
+        target = s;
+        break;
+      }
+    }
+    const to = target ? Number(target.dataset.i) : -1;
+    if (to < 0 || to === d.idx) return;
+    setOrder((o) => {
+      const next = o.filter((k) => k !== d.idx);
+      next.splice(o.indexOf(to), 0, d.idx);
+      return next;
+    });
+  };
+
+  const drop = (cancel) => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    cancelAnimationFrame(d.raf);
+    document.body.classList.remove('is-dragging');
+    if (cancel) setOrder(d.before);
+    setTimeout(() => window.removeEventListener('click', d.eat, true), 0);
+    // Fly into the slot once the hand has settled around it.
+    requestAnimationFrame(() => {
+      const home = gridRef.current?.querySelector(`[data-i="${d.idx}"]`);
+      const r = home?.getBoundingClientRect();
+      d.clone.classList.add('is-dropping');
+      if (r) Object.assign(d.clone.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      const done = () => {
+        d.clone.remove();
+        setCarry(-1);
+      };
+      d.clone.addEventListener('transitionend', done, { once: true });
+      setTimeout(done, 450);
+    });
+  };
+
+  const onDown = (e) => {
+    if (e.button !== 0 || drag.current) return;
+    const el = e.target.closest('.slab');
+    if (!el) return;
+    const idx = Number(el.dataset.i);
+    const touch = e.pointerType !== 'mouse';
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let last = e;
+    let t = 0;
+    const clear = () => {
+      clearTimeout(t);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('touchmove', still);
+    };
+    const go = () => {
+      clearTimeout(t);
+      t = 0;
+      lift(el, idx, last.clientX, last.clientY);
+      carryTo(last.clientX, last.clientY);
+      if (touch) navigator.vibrate?.(8);
+    };
+    const move = (ev) => {
+      last = ev;
+      if (drag.current) return carryTo(ev.clientX, ev.clientY);
+      const moved = Math.hypot(ev.clientX - sx, ev.clientY - sy);
+      if (touch && moved > 10) clear(); // a swipe through the row, not a hold
+      else if (!touch && moved > 6) go();
+    };
+    const end = (ev) => {
+      clear();
+      if (drag.current) drop(ev.type === 'pointercancel');
+    };
+    // Once a finger has lifted a card the page holds still under it.
+    const still = (ev) => drag.current && ev.cancelable && ev.preventDefault();
+    t = setTimeout(go, touch ? 380 : 260);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('touchmove', still, { passive: false });
+  };
+
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && drag.current && drop(true);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('keydown', esc);
+      drag.current?.clone.remove();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cols = order.map((_, i) => (i === wide ? `minmax(0, ${SPREAD}fr)` : 'minmax(0, 1fr)')).join(' ');
   return (
     <div className="best" id="best-work">
       <div className="best__head">
         <h3 className="best__title">Best work</h3>
         <p className="best__sub">
-          <span className="best__hint--hover">Hover to pull one out</span>
-          <span className="best__hint--touch">Swipe, tap one to open</span>
+          <span className="best__hint--hover">Hover to pull one out, hold to move it</span>
+          <span className="best__hint--touch">Swipe, tap to open, hold to move</span>
         </p>
       </div>
       <div
         className="best__grid"
+        ref={gridRef}
         onPointerMove={pick}
         onPointerLeave={() => setUp(-1)}
-        style={{ '--spread': SPREAD, gridTemplateColumns: `repeat(${items.length - 1}, minmax(0, 1fr)) minmax(0, ${SPREAD}fr)` }}
+        onPointerDown={onDown}
+        onContextMenu={(e) => drag.current && e.preventDefault()}
+        style={{ '--spread': SPREAD, '--n': n, gridTemplateColumns: cols }}
       >
-        {items.map((p, i) => (
-          <Slab project={p} onOpen={onOpen} up={i === up} key={p.title} />
+        {order.map((k, pos) => (
+          <Slab project={items[k]} onOpen={onOpen} up={carry < 0 && pos === up} i={k} carried={k === carry} key={items[k].title} />
         ))}
       </div>
     </div>

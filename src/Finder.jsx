@@ -254,29 +254,119 @@ export default function Finder({ projects, matches, label, bestTitles, onOpen, o
     raf = requestAnimationFrame(edge);
   };
 
-  // Resize from the right edge, bottom edge or bottom-right corner.
+  // Resize from any edge or corner (n, s, e, w and the four corners).
+  // Pulling the top or left edge moves the window too, so the opposite edge
+  // stays put. On phones the window can't be pulled past the screen.
   const [size, setSize] = useState(null); // {w, h} once resized
+  const RESIZE_CURSOR = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
   const startResize = (e, dir) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* the pointer is already gone */
+    }
     const box = winRef.current.getBoundingClientRect();
     const sx = e.clientX;
     const sy = e.clientY;
-    const move = (ev) =>
-      setSize({
-        w: dir.includes('r') ? Math.max(460, box.width + ev.clientX - sx) : box.width,
-        h: dir.includes('b') ? Math.max(320, box.height + ev.clientY - sy) : box.height,
-      });
+    const start = { ...win };
+    const phone = window.innerWidth <= 700;
+    const gap = phone ? 8 : 0;
+    const vw = document.documentElement.clientWidth;
+    const minW = phone ? 240 : 460;
+    const minH = phone ? 260 : 320;
+    const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+    let raf = 0;
+    let last = null;
+    const apply = () => {
+      raf = 0;
+      const dx = last.clientX - sx;
+      const dy = last.clientY - sy;
+      let { width: w, height: h } = box;
+      let { x, y } = start;
+      if (dir.includes('e')) w = clamp(box.width + dx, minW, vw - gap - box.left);
+      if (dir.includes('w')) {
+        w = clamp(box.width - dx, minW, box.right - gap);
+        x = start.x + box.width - w;
+      }
+      if (dir.includes('s')) h = phone ? clamp(box.height + dy, minH, window.innerHeight - gap - box.top) : Math.max(minH, box.height + dy);
+      if (dir.includes('n')) {
+        h = clamp(box.height - dy, minH, box.bottom - 72); // stays below the nav
+        y = start.y + box.height - h;
+      }
+      setSize({ w, h });
+      setWin({ x, y });
+    };
+    const move = (ev) => {
+      last = ev;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
     const up = () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      document.body.classList.remove('is-dragging');
+      window.removeEventListener('pointercancel', up);
+      document.body.classList.remove('is-dragging', 'fdr-resizing');
+      document.body.style.removeProperty('--rz-cursor');
     };
-    document.body.classList.add('is-dragging');
+    document.body.classList.add('is-dragging', 'fdr-resizing');
+    document.body.style.setProperty('--rz-cursor', RESIZE_CURSOR[dir]);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
+
+  // Phones: press and hold near the window's edge to get crop-style handles
+  // (like the iPhone screenshot editor, in the page's accent). Drag any
+  // corner or side; tap Done or anywhere outside the window to finish.
+  const [crop, setCrop] = useState(false);
+  const cropHold = useRef(null);
+  const holdEdge = (e) => {
+    if (mode !== 'normal' || e.pointerType === 'mouse' || crop) return;
+    // File rows reach the window's sides, so a hold on a row counts too.
+    if (e.target.closest('input, .fdr__bar, .fdr__resize, .fdr__done')) return;
+    const r = winRef.current.getBoundingClientRect();
+    const near = Math.min(e.clientX - r.left, r.right - e.clientX, e.clientY - r.top, r.bottom - e.clientY);
+    if (near > 30) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const stop = () => {
+      clearTimeout(cropHold.current?.t);
+      cropHold.current = null;
+      window.removeEventListener('pointermove', moved);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+    };
+    const moved = (ev) => Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8 && stop();
+    cropHold.current = {
+      t: setTimeout(() => {
+        stop();
+        setCrop(true);
+        navigator.vibrate?.(10);
+        // Lifting the finger mustn't then open the file it was resting on.
+        const eat = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+        };
+        window.addEventListener('click', eat, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 800);
+      }, 450),
+    };
+    window.addEventListener('pointermove', moved);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
+  useEffect(() => {
+    if (!crop) return;
+    const out = (e) => !winRef.current?.contains(e.target) && setCrop(false);
+    document.addEventListener('pointerdown', out);
+    return () => document.removeEventListener('pointerdown', out);
+  }, [crop]);
+  useEffect(() => {
+    if (mode !== 'normal') setCrop(false);
+  }, [mode]);
 
   // ----- icon view: files sit on a grid until you drag them somewhere -----
   const cols = Math.max(1, Math.floor(gridW / CELL_W));
@@ -323,18 +413,22 @@ export default function Finder({ projects, matches, label, bestTitles, onOpen, o
       {mode !== 'min' && (
         <div
           ref={winRef}
-          className={`fdr${mode === 'full' ? ' fdr--full' : ''}`}
+          className={`fdr${mode === 'full' ? ' fdr--full' : ''}${crop ? ' is-cropping' : ''}`}
           style={
             mode === 'normal'
               ? {
                   transform: `translate(${win.x}px, ${win.y}px)`,
-                  ...(size ? { width: size.w, height: size.h, maxHeight: 'none', maxWidth: 'none' } : null),
+                  ...(size ? { width: size.w, height: size.h, minHeight: 0, maxHeight: 'none', maxWidth: 'none' } : null),
                 }
               : undefined
           }
           role="region"
           aria-label="Projects, in a Finder window"
-          onPointerDown={startWinDrag}
+          onPointerDown={(e) => {
+            holdEdge(e);
+            startWinDrag(e);
+          }}
+          onContextMenu={(e) => cropHold.current && e.preventDefault()}
         >
           <aside className="fdr__side">
             {lights}
@@ -480,11 +574,16 @@ export default function Finder({ projects, matches, label, bestTitles, onOpen, o
             </div>
           </div>
           {mode === 'normal' && (
-            <>
-              <span className="fdr__resize fdr__resize--r" onPointerDown={(e) => startResize(e, 'r')} aria-hidden="true" />
-              <span className="fdr__resize fdr__resize--b" onPointerDown={(e) => startResize(e, 'b')} aria-hidden="true" />
-              <span className="fdr__resize fdr__resize--rb" onPointerDown={(e) => startResize(e, 'rb')} aria-hidden="true" />
-            </>
+            <div className="fdr__frame" aria-hidden="true">
+              {['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => (
+                <span key={d} className={`fdr__resize fdr__resize--${d}`} onPointerDown={(e) => startResize(e, d)} />
+              ))}
+            </div>
+          )}
+          {crop && (
+            <button type="button" className="fdr__done" onClick={() => setCrop(false)}>
+              Done
+            </button>
           )}
         </div>
       )}
