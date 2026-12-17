@@ -1,18 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
-import { projects, projectCategories, certificates, featuredCertificates, uniInvolvement, skillGroups, contacts } from './data.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { projects, ventures, projectCategories, certificates, featuredCertificates, uniInvolvement, contacts } from './data.js';
 import { asset } from './asset.js';
 import Cursor from './Cursor.jsx';
-import SanguineShowcase from './Sanguine.jsx';
+import { BillSnagHero, BillSnagNotes, SanguineHero, SanguineNotes } from './Sanguine.jsx';
+import Intro, { shouldPlayIntro } from './Intro.jsx';
+import BestHand from './GradedCards.jsx';
+import ProjectModal from './ProjectModal.jsx';
+import Finder, { morph } from './Finder.jsx';
+import ProjectPicker, { rankProjects } from './ProjectPicker.jsx';
+import Hobbies from './Hobbies.jsx';
+
+// The slab cards, in this order: six graded projects plus the two products in progress.
+const GRADED_ORDER = ['Second Look', 'ShowMe', 'BillSnag', 'Sanguine', 'Finance RAG', 'DFW Bank Risk', 'LoRA Fine-Tune', 'DFW Freight'];
+const gradedProjects = projects.filter((p) => p.graded);
+const bestCards = GRADED_ORDER.map((s) => [...gradedProjects, ...ventures].find((p) => p.short === s)).filter(Boolean);
 
 const NAV_LINKS = [
-  ['Projects', '#projects'],
-  ['Incoming', '#incoming'],
+  ['Projects', '#best-work'],
+  ['Hobbies', '#hobbies'],
   ['Certifications', '#certificates'],
-  ['Uni Involvement', '#uni-involvement'],
 ];
 
 function Nav() {
-  const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState('dark');
   const [activeHref, setActiveHref] = useState(null);
 
@@ -81,34 +90,38 @@ function Nav() {
   }, []);
 
   return (
-    <header className={`nav${open ? ' nav--menu-open' : ''}`} data-theme={theme}>
+    <header className="nav" data-theme={theme}>
       <a className="nav__brand" href="#top">
         Mahir Abdullah
       </a>
-      <button
-        className="nav__toggle"
-        aria-label="Toggle menu"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span />
-        <span />
-        <span />
-      </button>
-      <nav className={`nav__links${open ? ' nav__links--open' : ''}`}>
-        {NAV_LINKS.map(([label, href]) => (
-          <a
-            key={href}
-            href={href}
-            className={activeHref === href ? 'is-active' : ''}
-            onClick={() => {
-              setActiveHref(href);
-              setOpen(false);
-            }}
-          >
-            {label}
+      <div className="nav__right">
+        <nav className="nav__links">
+          {NAV_LINKS.map(([label, href]) => (
+            <a
+              key={href}
+              href={href}
+              className={activeHref === href ? 'is-active' : ''}
+              onClick={() => setActiveHref(href)}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+        <div className="nav__icons">
+          <a className="nav__icon" href={contacts.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <path d="M8 10.5V16M8 7.5v.01M12 16v-5.5M12 13a2.5 2.5 0 0 1 5 0v3" />
+            </svg>
           </a>
-        ))}
-      </nav>
+          <a className="nav__icon" href={`mailto:${contacts.email}`} aria-label="Email">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2.5" />
+              <path d="m4 7 8 6 8-6" />
+            </svg>
+          </a>
+        </div>
+      </div>
     </header>
   );
 }
@@ -117,6 +130,10 @@ function Hero() {
   const heroRef = useRef(null);
   const videoRef = useRef(null);
   const [videoPlaying, setVideoPlaying] = useState(false);
+  // iOS Low Power Mode (and some data-saver settings) refuse to autoplay any
+  // <video>, but still animate images. When that happens, swap in the same
+  // loop as an animated WebP (downloaded only in this case).
+  const [stillMode, setStillMode] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -133,14 +150,29 @@ function Hero() {
     // until playback genuinely starts. If autoplay gets blocked (e.g. iOS
     // Low Power Mode), this avoids ever painting Safari's native
     // tap-to-play button over the hero — it just stays a static image.
-    const onPlaying = () => setVideoPlaying(true);
+    let fallback = 0;
+    const onPlaying = () => {
+      clearTimeout(fallback);
+      setVideoPlaying(true);
+    };
     video.addEventListener('playing', onPlaying);
-    const tryPlay = () => video.play().catch(() => {});
+    const tryPlay = () =>
+      video.play().catch((err) => {
+        if (err?.name === 'NotAllowedError') setStillMode(true);
+      });
     tryPlay();
+    // Belt and braces: if the video is ready but still not playing a second
+    // later, autoplay was blocked without a rejection.
+    const onReady = () => {
+      fallback = setTimeout(() => video.paused && setStillMode(true), 1000);
+    };
+    video.addEventListener('canplay', onReady, { once: true });
     document.addEventListener('visibilitychange', tryPlay);
     return () => {
+      clearTimeout(fallback);
       document.removeEventListener('visibilitychange', tryPlay);
       video.removeEventListener('playing', onPlaying);
+      video.removeEventListener('canplay', onReady);
     };
   }, []);
 
@@ -178,6 +210,9 @@ function Hero() {
         alt=""
         aria-hidden="true"
       />
+      {stillMode && !videoPlaying && (
+        <img className="hero__bg" src={asset('/video/hero-bg-anim.webp')} alt="" aria-hidden="true" />
+      )}
       <video
         ref={videoRef}
         className="hero__bg"
@@ -212,12 +247,13 @@ function Hero() {
   );
 }
 
-function About() {
+function About({ onOpen }) {
   return (
     <section className="section" id="about">
-      <h2 className="section__title">About Me</h2>
       <div className="about__grid">
-        <p className="about__text">
+        <div className="about__intro">
+          <h2 className="section__title">About Me</h2>
+          <p className="about__text">
           Hey! My name is Mahir, and I am a Business Analytics &amp; Artificial Intelligence
           junior based in Dallas, with a minor in audio production. I am building toward a career in analytics and this site is
           where I showcase the projects I have been working on. I enjoy using data to explore
@@ -225,21 +261,9 @@ function About() {
           music listening habits, or whatever catches my attention next. Each project reflects a
           different tool or technique I have been learning, from SQL and BigQuery to Python and
           Tableau.
-        </p>
-        <div className="skills">
-          {skillGroups.map((group) => (
-            <div className="skills__group" key={group.label}>
-              <h3>{group.label}</h3>
-              <div className="tags">
-                {group.items.map((item) => (
-                  <span className="tag" key={item}>
-                    {item}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
+          </p>
         </div>
+        <BestHand items={bestCards} onOpen={onOpen} />
       </div>
     </section>
   );
@@ -262,6 +286,11 @@ function ProjectDetails({ project }) {
       </div>
       <div className="card__footer">
         <span className="card__tools">{project.tools.join(' · ')}</span>
+        {project.link && (
+          <a className="link cert-view" href={project.link.href} target="_blank" rel="noreferrer">
+            {project.link.label} <span className="cert-view__arrow">→</span>
+          </a>
+        )}
         {project.repo ? (
           <a className="link cert-view" href={project.repo} target="_blank" rel="noreferrer">
             View Repository <span className="cert-view__arrow">→</span>
@@ -276,126 +305,85 @@ function ProjectDetails({ project }) {
   );
 }
 
-function Metric({ metric }) {
-  return (
-    <p className="metric">
-      <span className="metric__value">{metric.value}</span>
-      <span className="metric__label">{metric.label}</span>
-    </p>
-  );
-}
+const sanguineCount = projects.filter((p) => p.series === 'sanguine').length;
+const bestTitles = gradedProjects.map((p) => p.title);
 
-function FeaturedCard({ project }) {
-  return (
-    <article className="card featured-card">
-      <span className="tag tag--category">{categoryLabel[project.category]}</span>
-      <Metric metric={project.metric} />
-      <h3>{project.title}</h3>
-      <details className="disclosure">
-        <summary>Read more</summary>
-        <ProjectDetails project={project} />
-      </details>
-    </article>
-  );
-}
+// Nothing shows until the visitor answers (or skips) the question card. Then
+// a short working line plays and the card opens into a Finder window.
+function Projects({ onOpen }) {
+  // Every visit starts at the question card; answers are never restored.
+  const [answers, setAnswers] = useState({});
 
-function IndexRow({ project }) {
-  return (
-    <details className="index-row">
-      <summary>
-        <span className="index-row__title">{project.title}</span>
-        <span className="index-row__metric">
-          <strong>{project.metric.value}</strong> {project.metric.label}
-        </span>
-        <span className="tag">{categoryLabel[project.category]}</span>
-      </summary>
-      <ProjectDetails project={project} />
-    </details>
-  );
-}
+  const asked = Boolean(answers.done);
+  const ranked = asked && answers.role ? rankProjects(projects, answers) : [];
+  const summary = [answers.role?.label, answers.follow?.label].filter(Boolean).join(' · ');
+  const label = ranked.length ? summary : '';
+  // ask: the question card. thinking: card plus a working line. finder: the
+  // card turns into a Finder window; closing the window turns it back.
+  const [view, setView] = useState(() => (asked ? 'finder' : 'ask'));
 
-// Remounted (via key) whenever the filter changes, so it opens on the first matching project.
-function SanguineStack({ items, matches }) {
-  const [selected, setSelected] = useState(() => items.find(matches) ?? items[0]);
-  return (
-    <article className="card stack">
-      <div className="stack__head">
-        <h3>The Sanguine data stack</h3>
-        <p>{items.length} projects on one real app&apos;s data: 964K artists and 35K pipeline jobs.</p>
-      </div>
-      <div className="stack__nodes">
-        {items.map((p) => (
-          <button
-            type="button"
-            key={p.title}
-            className={`stack__node${p === selected ? ' is-active' : ''}${matches(p) ? '' : ' is-dimmed'}`}
-            aria-pressed={p === selected}
-            onClick={() => setSelected(p)}
-          >
-            {p.node}
-          </button>
-        ))}
-      </div>
-      <div className="stack__detail">
-        <h4>{selected.title}</h4>
-        <Metric metric={selected.metric} />
-        <ProjectDetails project={selected} />
-      </div>
-    </article>
-  );
-}
+  useEffect(() => {
+    if (!asked || view !== 'ask') return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setView('thinking');
+    const t = setTimeout(() => morph(() => setView('finder')), reduced ? 0 : 1100);
+    return () => clearTimeout(t);
+  }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
 
-const FILTERS = [{ id: 'all', label: 'All' }, ...projectCategories];
-
-function Projects() {
-  const [category, setCategory] = useState('all');
-  const matches = (p) => category === 'all' || p.category === category;
-  const standalone = projects.filter((p) => !p.series && matches(p));
-  const featured = standalone.filter((p) => p.featured);
-  const rest = standalone.filter((p) => !p.featured);
-  const sanguine = projects.filter((p) => p.series === 'sanguine');
+  const closeFinder = () =>
+    morph(() => {
+      setAnswers({});
+      setView('ask');
+    });
 
   return (
-    <section className="section section--alt" id="projects">
-      <h2 className="section__title">All Projects</h2>
-      <div className="filters">
-        {FILTERS.map((f) => (
-          <button
-            type="button"
-            key={f.id}
-            className={`filter${category === f.id ? ' is-active' : ''}`}
-            aria-pressed={category === f.id}
-            onClick={() => setCategory(f.id)}
-          >
-            {f.label}
-            <span className="filter__count">
-              {f.id === 'all' ? projects.length : projects.filter((p) => p.category === f.id).length}
-            </span>
-          </button>
-        ))}
+    <section className="section section--claude" id="projects">
+      <div className="claude__head">
+        <h2 className="section__title">All Projects</h2>
+        <p className="claude__sub">
+          {projects.length} projects, {sanguineCount} of them on one real app. Answer two questions and I&apos;ll pull the ones that fit.
+        </p>
       </div>
 
-      {featured.length > 0 && (
-        <div className="featured">
-          {featured.map((p) => (
-            <FeaturedCard project={p} key={p.title} />
-          ))}
-        </div>
-      )}
-
-      <SanguineStack key={category} items={sanguine} matches={matches} />
-
-      {rest.length > 0 && (
+      {view !== 'finder' && <ProjectPicker answers={answers} setAnswers={setAnswers} />}
+      {view === 'thinking' && <Thinking />}
+      {view === 'finder' && (
         <>
-          <h3 className="projects__label">More projects</h3>
-          <div className="card index">
-            {rest.map((p) => (
-              <IndexRow project={p} key={p.title} />
-            ))}
-          </div>
+          {answers.role && !ranked.length && (
+            <p className="picker__summary" aria-live="polite">
+              Nothing matched “{summary}”, so here&apos;s everything.
+            </p>
+          )}
+          <Finder
+            key={summary || 'all'}
+            projects={projects}
+            matches={ranked}
+            label={label}
+            bestTitles={bestTitles}
+            onOpen={onOpen}
+            onClose={closeFinder}
+          />
         </>
       )}
     </section>
+  );
+}
+
+// Claude Code's working line: a pulsing orange glyph and a status word.
+const GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
+function Thinking() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => x + 1), 110);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <p className="thinking" role="status">
+      <span className="thinking__glyph" aria-hidden="true">
+        {GLYPHS[i % GLYPHS.length]}
+      </span>
+      <span className="thinking__word">Opening Finder…</span>
+    </p>
   );
 }
 
@@ -417,7 +405,13 @@ function FeaturedCertCard({ cert }) {
 function CertRow({ cert }) {
   return (
     <div className="cert-row">
-      <img className="cert-row__icon" src={cert.icon} alt={`${cert.issuer} logo`} />
+      {cert.icon ? (
+        <img className="cert-row__icon" src={cert.icon} alt={`${cert.issuer} logo`} />
+      ) : (
+        <span className="cert-row__icon cert-row__icon--initial" aria-hidden="true">
+          {cert.issuer[0]}
+        </span>
+      )}
       <span className="cert-row__title">{cert.title}</span>
       <span className="cert-row__issuer">{cert.issuer}</span>
       <a className="link cert-view cert-row__link" href={cert.link} target="_blank" rel="noreferrer">
@@ -441,14 +435,16 @@ function Certificates() {
           <CertRow cert={c} key={c.title} />
         ))}
       </div>
+      <UniInvolvement />
     </section>
   );
 }
 
+// Sits under the certifications, in the same section, to keep the page short.
 function UniInvolvement() {
   return (
-    <section className="section" id="uni-involvement">
-      <h2 className="section__title">Uni Involvement</h2>
+    <div className="uni" id="uni-involvement">
+      <h3 className="uni__title">Uni involvement</h3>
       <div className="uni-list">
         {uniInvolvement.map((u) => (
           <div className="uni-row" key={u.title}>
@@ -457,7 +453,7 @@ function UniInvolvement() {
           </div>
         ))}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -561,19 +557,38 @@ function Contact() {
 }
 
 export default function App() {
+  const [intro] = useState(shouldPlayIntro);
+  const [revealed, setRevealed] = useState(!intro);
+  const [introDone, setIntroDone] = useState(!intro);
+  const [open, setOpen] = useState(null);
+  const reveal = useCallback(() => setRevealed(true), []);
+  const finish = useCallback(() => setIntroDone(true), []);
+  const close = useCallback(() => setOpen(null), []);
+
   return (
-    <div className="page">
+    <>
+      {!introDone && <Intro onReveal={reveal} onDone={finish} />}
       <Cursor />
-      <Nav />
-      <main>
-        <Hero />
-        <About />
-        <Projects />
-        <SanguineShowcase />
-        <Certificates />
-        <UniInvolvement />
-        <Contact />
-      </main>
-    </div>
+      <div className={`page${intro ? ' page--intro' : ''}${revealed ? ' is-revealed' : ''}`}>
+        <Nav />
+        <main>
+          <Hero />
+          <About onOpen={setOpen} />
+          <Projects onOpen={setOpen} />
+          <Hobbies />
+          <Certificates />
+          <Contact />
+        </main>
+      </div>
+      <ProjectModal
+        project={open}
+        onClose={close}
+        renderHero={(p) => (p.notes === 'sanguine' ? <SanguineHero /> : p.notes === 'billsnag' ? <BillSnagHero /> : null)}
+        renderDetails={(p) =>
+          p.notes === 'sanguine' ? <SanguineNotes /> : p.notes === 'billsnag' ? <BillSnagNotes /> : <ProjectDetails project={p} />
+        }
+        eyebrow={(p) => (p.graded ? `${p.graded.event} · ${p.graded.grade}` : [categoryLabel[p.category], p.node].filter(Boolean).join(' · '))}
+      />
+    </>
   );
 }

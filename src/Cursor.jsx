@@ -15,7 +15,15 @@ export default function Cursor() {
     let x = 0;
     let y = 0;
 
+    const root = document.documentElement;
+    // Leaving the document (or entering an iframe) hides the dot.
+    const out = (e) => {
+      if (!e.relatedTarget || e.relatedTarget.tagName === 'IFRAME') root.classList.add('cursor-away');
+    };
+    window.addEventListener('mouseout', out, { passive: true });
+
     const move = (e) => {
+      root.classList.remove('cursor-away');
       x = e.clientX;
       y = e.clientY;
       if (!raf) {
@@ -37,6 +45,7 @@ export default function Cursor() {
     return () => {
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mousemove', reveal);
+      window.removeEventListener('mouseout', out);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);

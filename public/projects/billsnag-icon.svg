@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- BillSnag app icon, from billsnag.com/icon.svg: a receipt with one line highlighted and circled in pen. -->
+  <rect width="512" height="512" fill="#F6F1E6"/>
+  <path d="M146 96h220v300l-18.3-14-18.4 14-18.3-14-18.3 14-18.4-14-18.3 14-18.3-14-18.4 14-18.3-14-18.3 14-18.4-14L146 396z" fill="#FFFDF8" stroke="#DDD6C6" stroke-width="4"/>
+  <rect x="176" y="136" width="120" height="14" rx="7" fill="#B9B2A2"/>
+  <rect x="176" y="180" width="160" height="12" rx="6" fill="#625D54"/>
+  <rect x="166" y="224" width="180" height="38" rx="6" fill="#FFE45C"/>
+  <rect x="176" y="237" width="160" height="12" rx="6" fill="#1F1D19"/>
+  <rect x="176" y="292" width="140" height="12" rx="6" fill="#625D54"/>
+  <rect x="176" y="336" width="80" height="14" rx="7" fill="#1F1D19"/>
+  <path d="M150 246c4-30 70-44 120-42 60 2 104 14 100 40-4 28-70 40-130 38-52-2-94-12-90-36" fill="none" stroke="#2A49C9" stroke-width="10" stroke-linecap="round"/>
+</svg>
