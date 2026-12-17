@@ -1588,14 +1588,11 @@ html.at-hero body {
   flex-direction: column;
   gap: 8px;
 }
+/* The hovered card opens in place: it comes to the front but doesn't
+   rise out of the row. */
 .slab.is-up,
 .slab:focus-visible {
   z-index: 10;
-  transform: translateY(-14px);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 0 0 1px #cfcec8,
-    0 26px 50px -18px rgba(20, 20, 20, 0.4);
 }
 .slab:focus-visible {
   outline: 2px solid var(--blue);
