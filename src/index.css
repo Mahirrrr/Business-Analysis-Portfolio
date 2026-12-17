@@ -1511,7 +1511,7 @@ html.cursor-away .cursor-dot {
 .slab:last-child {
   width: 100%;
 }
-.slab:hover,
+.slab.is-up,
 .slab:focus-visible {
   z-index: 10;
   transform: translateY(-14px);
@@ -1679,7 +1679,7 @@ html.cursor-away .cursor-dot {
     flex: 0 0 min(250px, 72vw);
     scroll-snap-align: center;
   }
-  .slab:hover {
+  .slab.is-up {
     transform: none;
   }
 }
@@ -1723,7 +1723,7 @@ html.cursor-away .cursor-dot {
 }
 /* Out when the card is pulled (hover or focus), when the cover is open in
    the field notes, or, on touch screens, once the card is on screen. */
-.slab:hover .sgcover__flower,
+.slab.is-up .sgcover__flower,
 .slab:focus-visible .sgcover__flower,
 .sgcover.is-out .sgcover__flower {
   transform: none;
@@ -3102,7 +3102,7 @@ body.is-dragging * {
    on the right, so the whole section fits in about one screen. */
 .hob-grid {
   display: grid;
-  grid-template-columns: 2.4fr 1fr 1fr;
+  grid-template-columns: 2.6fr 1fr 1fr;
   grid-template-areas:
     'poke music music'
     'poke united tv';
@@ -3352,6 +3352,28 @@ body.is-dragging * {
 /* Pokémon: the Unbound logo and "My team" head the card. */
 .hob-poke {
   grid-area: poke;
+  justify-content: center;
+}
+.hob-poke .pkgame {
+  flex: 0 0 auto;
+}
+/* Desktop: the card is two rows tall, so the logo sits with the game in
+   the middle instead of alone at the top, and a size up to match it. */
+@media (min-width: 961px) {
+  .hob-poke .poke-badge img {
+    width: 290px;
+  }
+  /* The game fills whatever room the card has left under the logo, as big
+     as fits both ways, so it lines up with the cards beside it. */
+  .hob-poke .pkgame {
+    flex: 1 1 0;
+    min-height: 0;
+    container-type: size;
+  }
+  .hob-poke .pkgame__screen {
+    width: min(100cqw, 150cqh);
+    align-self: flex-end;
+  }
 }
 .poke-badge {
   display: flex;

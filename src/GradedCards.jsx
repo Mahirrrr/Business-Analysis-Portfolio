@@ -18,7 +18,7 @@ function Scene({ project, visible }) {
 
 // One graded slab. Cards overlap in a row on desktop; hover or focus lifts a
 // card to the front. The foil follows the cursor; nothing tilts.
-function Slab({ project, onOpen }) {
+function Slab({ project, onOpen, up }) {
   const ref = useRef(null);
   const [visible, setVisible] = useState(false);
   const g = project.graded;
@@ -42,7 +42,7 @@ function Slab({ project, onOpen }) {
     <button
       type="button"
       ref={ref}
-      className={`slab${visible ? '' : ' is-offscreen'}${g.light ? ' slab--light' : ''}`}
+      className={`slab${up ? ' is-up' : ''}${visible ? '' : ' is-offscreen'}${g.light ? ' slab--light' : ''}`}
       onPointerMove={onMove}
       onClick={() => onOpen(project)}
       aria-label={`${project.short}: ${g.grade}. Open field notes`}
@@ -74,6 +74,16 @@ const SPREAD = 3.2;
 
 // The hand of best-work cards that sits beside About Me.
 export default function BestHand({ items, onOpen }) {
+  // The pulled card is picked by which column the pointer is over, not by
+  // which card is on top. A raised card covers its neighbours' strips, so
+  // plain :hover would stay stuck on it while the pointer moves right.
+  const [up, setUp] = useState(-1);
+  const pick = (e) => {
+    if (e.pointerType !== 'mouse' || !finePointer() || window.innerWidth <= 960) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const col = r.width / (items.length - 1 + SPREAD);
+    setUp(Math.max(0, Math.min(items.length - 1, Math.floor((e.clientX - r.left) / col))));
+  };
   return (
     <div className="best" id="best-work">
       <div className="best__head">
@@ -85,10 +95,12 @@ export default function BestHand({ items, onOpen }) {
       </div>
       <div
         className="best__grid"
+        onPointerMove={pick}
+        onPointerLeave={() => setUp(-1)}
         style={{ '--spread': SPREAD, gridTemplateColumns: `repeat(${items.length - 1}, minmax(0, 1fr)) minmax(0, ${SPREAD}fr)` }}
       >
-        {items.map((p) => (
-          <Slab project={p} onOpen={onOpen} key={p.title} />
+        {items.map((p, i) => (
+          <Slab project={p} onOpen={onOpen} up={i === up} key={p.title} />
         ))}
       </div>
     </div>
