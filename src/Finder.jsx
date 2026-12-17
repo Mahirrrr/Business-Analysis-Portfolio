@@ -198,18 +198,21 @@ export default function Finder({ projects, matches, label, bestTitles, onOpen, o
   const restore = () => morph(() => setMode('normal'));
   const toggleFull = () => morph(() => setMode((m) => (m === 'full' ? 'normal' : 'full')));
 
-  // Drag the window by its toolbar or sidebar anywhere on the page. It
+  // Drag the window by its toolbar or sidebar anywhere on the page (on touch,
+  // by the title bar). It
   // stays inside the document, and the page scrolls when the pointer nears
   // the top or bottom of the screen so it can travel to other sections.
   const startWinDrag = (e) => {
-    if (mode !== 'normal' || e.button !== 0 || e.pointerType !== 'mouse') return;
+    if (mode !== 'normal' || e.button !== 0) return;
     if (e.target.closest('button, input, label, .fdr__content, .fdr__resize')) return;
+    // A finger drags by the title bar only; elsewhere it scrolls as usual.
+    if (e.pointerType !== 'mouse' && !e.target.closest('.fdr__bar')) return;
     const box = winRef.current.getBoundingClientRect();
     const docW = document.documentElement.scrollWidth;
     const docH = document.documentElement.scrollHeight;
     const start = { ...win };
-    const sx = e.pageX;
-    const sy = e.pageY;
+    const sx = e.clientX + window.scrollX;
+    const sy = e.clientY + window.scrollY;
     const minX = start.x - (box.left + window.scrollX);
     const maxX = start.x + (docW - (box.right + window.scrollX));
     const minY = start.y - (box.top + window.scrollY) + 72; // below the nav
@@ -239,12 +242,14 @@ export default function Finder({ projects, matches, label, bestTitles, onOpen, o
       cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       window.removeEventListener('scroll', place);
       document.body.classList.remove('is-dragging');
     };
     document.body.classList.add('is-dragging');
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     window.addEventListener('scroll', place, { passive: true });
     raf = requestAnimationFrame(edge);
   };

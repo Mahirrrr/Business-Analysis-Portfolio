@@ -2125,13 +2125,15 @@ html.has-modal {
   line-height: 1.7;
 }
 @media (max-width: 620px) {
+  /* A centred card with the page showing round it, so a tap outside
+     closes it. */
   .fieldnotes {
-    width: 100vw;
-    max-width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    margin: 0;
-    border-radius: 0;
+    width: 92vw;
+    max-width: 92vw;
+    height: 90dvh;
+    max-height: 90dvh;
+    margin: auto;
+    border-radius: 18px;
   }
   .fieldnotes[open] {
     animation: fn-sheet 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -3093,15 +3095,38 @@ body.is-dragging * {
   .fdr__search {
     display: none;
   }
+  /* The title bar is the drag handle on touch, so it must not scroll. */
   .fdr__bar {
     padding: 12px 12px 6px 16px;
+    touch-action: none;
   }
+  /* Finger-sized window buttons: bigger dots, their glyphs always shown,
+     and an invisible 40px hit area round each. */
+  .fdr__barlights .fdr__lights {
+    gap: 16px;
+    padding-left: 4px;
+  }
+  .fdr .fdr__barlights .fdr__light {
+    position: relative;
+    width: 18px;
+    height: 18px;
+  }
+  .fdr .fdr__barlights .fdr__light::before {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
+  .fdr__barlights .fdr__light svg {
+    width: 10px;
+    height: 10px;
+    opacity: 1;
+  }
+  /* Wrap the places instead of running them off the window's edge. */
   .fdr__chips {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
-    overflow-x: auto;
     padding: 4px 12px 8px;
-    scrollbar-width: none;
   }
   .fdr__chips::-webkit-scrollbar {
     display: none;
