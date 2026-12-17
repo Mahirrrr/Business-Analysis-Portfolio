@@ -9,6 +9,7 @@ import ProjectModal from './ProjectModal.jsx';
 import Finder, { morph } from './Finder.jsx';
 import ProjectPicker, { rankProjects } from './ProjectPicker.jsx';
 import Hobbies from './Hobbies.jsx';
+import { LinkedInIcon, MailIcon, GitHubIcon } from './Icons.jsx';
 
 // The slab cards, in this order: six graded projects plus the two products in progress.
 const GRADED_ORDER = ['Second Look', 'ShowMe', 'BillSnag', 'Sanguine', 'Finance RAG', 'DFW Bank Risk', 'LoRA Fine-Tune', 'DFW Freight'];
@@ -17,8 +18,8 @@ const bestCards = GRADED_ORDER.map((s) => [...gradedProjects, ...ventures].find(
 
 const NAV_LINKS = [
   ['Projects', '#best-work'],
-  ['Hobbies', '#hobbies'],
   ['Certifications', '#certificates'],
+  ['Hobbies', '#hobbies'],
 ];
 
 function Nav() {
@@ -109,16 +110,10 @@ function Nav() {
         </nav>
         <div className="nav__icons">
           <a className="nav__icon" href={contacts.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <path d="M8 10.5V16M8 7.5v.01M12 16v-5.5M12 13a2.5 2.5 0 0 1 5 0v3" />
-            </svg>
+            <LinkedInIcon />
           </a>
           <a className="nav__icon" href={`mailto:${contacts.email}`} aria-label="Email">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="2.5" />
-              <path d="m4 7 8 6 8-6" />
-            </svg>
+            <MailIcon />
           </a>
         </div>
       </div>
@@ -511,7 +506,7 @@ function Newsletter() {
               <input type="hidden" name="ml-submit" value="1" />
               <div className="ml-form-embedSubmit">
                 <button type="submit" className="primary">
-                  Subscribe
+                  Notify me →
                 </button>
                 <button disabled style={{ display: 'none' }} type="button" className="loading">
                   <div className="ml-form-embedSubmitLoad" />
@@ -535,22 +530,30 @@ function Newsletter() {
 
 function Contact() {
   return (
-    <section className="section section--alt" id="contact">
-      <div className="contact__grid">
-        <h2 className="section__title">Contact</h2>
-        <p className="contact__newsletter-title">Get notified when Sanguine ships</p>
-        <div className="contact__links">
-          <a className="btn btn--primary" href={contacts.linkedin} target="_blank" rel="noreferrer">
-            LinkedIn
-          </a>
-          <a className="btn btn--ghost" href={contacts.github} target="_blank" rel="noreferrer">
-            GitHub
-          </a>
-          <a className="btn btn--ghost" href={`mailto:${contacts.email}`}>
-            Email
-          </a>
+    <section className="section section--alt contact" id="contact" aria-label="Contact">
+      <div className="contact__inner">
+        <div className="contact__bar">
+          <p className="contact__id">
+            <span className="contact__name">Mahir Abdullah</span>
+            <span className="contact__place">Dallas, TX</span>
+          </p>
+          <div className="contact__links">
+            <a className="contact__icon" href={`mailto:${contacts.email}`}>
+              <MailIcon />
+              Email
+            </a>
+            <a className="contact__icon" href={contacts.github} target="_blank" rel="noreferrer" aria-label="GitHub">
+              <GitHubIcon />
+            </a>
+            <a className="contact__icon" href={contacts.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn">
+              <LinkedInIcon />
+            </a>
+          </div>
         </div>
-        <Newsletter />
+        <div className="contact__notify">
+          <p className="contact__label">Sanguine, my music app. Get a note when it ships</p>
+          <Newsletter />
+        </div>
       </div>
     </section>
   );
@@ -575,8 +578,8 @@ export default function App() {
           <Hero />
           <About onOpen={setOpen} />
           <Projects onOpen={setOpen} />
-          <Hobbies />
           <Certificates />
+          <Hobbies />
           <Contact />
         </main>
       </div>

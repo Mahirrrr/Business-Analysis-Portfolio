@@ -348,6 +348,8 @@ export default function PokemonGame() {
   // Press and hold a Pokémon (or press and drag) to lift its panel out of
   // the screen. It follows the pointer anywhere on the page. Drop it on
   // another slot to swap at once; drop it anywhere else and it flies home.
+  // On touch it takes a still hold (a finger that moves first is scrolling),
+  // and once lifted the page stops scrolling so the finger carries it.
   const hold = useRef(null);
   const skipClick = useRef(false);
 
@@ -416,13 +418,14 @@ export default function PokemonGame() {
 
   const onDown = (e) => {
     const s = R.current;
-    if (e.pointerType === 'touch' || e.button !== 0 || busy() || s.mode !== 'party') return;
+    if (e.button !== 0 || busy() || s.mode !== 'party') return;
     const [x, y] = point(e);
     const slot = slotAt(x, y);
     if (slot < 0) return;
     const el = canvasRef.current;
     el.setPointerCapture(e.pointerId);
     const start = { x: e.clientX, y: e.clientY, last: e };
+    const touch = e.pointerType !== 'mouse' && e.pointerType !== 'pen';
     const go = () => {
       clearTimeout(hold.current?.t);
       if (!hold.current) return;
@@ -430,15 +433,20 @@ export default function PokemonGame() {
       skipClick.current = true;
       lift(slot, start.last);
       carryTo(start.last.clientX, start.last.clientY);
+      if (touch) navigator.vibrate?.(8);
     };
-    hold.current = { t: setTimeout(go, 260), start, go };
+    hold.current = { t: setTimeout(go, touch ? 380 : 260), start, go, touch };
   };
 
   const onDragMove = (e) => {
     const h = hold.current;
     if (h) {
       h.start.last = e;
-      if (Math.hypot(e.clientX - h.start.x, e.clientY - h.start.y) > 6) h.go();
+      const moved = Math.hypot(e.clientX - h.start.x, e.clientY - h.start.y);
+      if (h.touch && moved > 10) {
+        clearTimeout(h.t); // the finger is scrolling the page, not holding
+        hold.current = null;
+      } else if (!h.touch && moved > 6) h.go();
     }
     if (R.current.carry) carryTo(e.clientX, e.clientY);
   };
@@ -454,8 +462,17 @@ export default function PokemonGame() {
   useEffect(() => {
     const esc = (e) => e.key === 'Escape' && R.current.carry && drop(null);
     window.addEventListener('keydown', esc);
+    // While a Pokémon is lifted by a finger, hold the page still. This has to
+    // be a non-passive touch listener: pointer events alone can't stop scroll.
+    const el = canvasRef.current;
+    const still = (e) => R.current.carry && e.cancelable && e.preventDefault();
+    const noMenu = (e) => (hold.current || R.current.carry) && e.preventDefault();
+    el.addEventListener('touchmove', still, { passive: false });
+    el.addEventListener('contextmenu', noMenu);
     return () => {
       window.removeEventListener('keydown', esc);
+      el.removeEventListener('touchmove', still);
+      el.removeEventListener('contextmenu', noMenu);
       R.current.carry?.el.remove();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

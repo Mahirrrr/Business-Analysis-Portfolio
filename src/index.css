@@ -759,7 +759,9 @@ html.cursor-away .cursor-dot {
 }
 
 .section--alt > * {
-  max-width: 1200px;
+  /* Same content width as a plain .section (1200px minus its padding), so
+     every section's edges line up. */
+  max-width: calc(1200px - 2 * clamp(1.5rem, 5vw, 4rem));
   margin-left: auto;
   margin-right: auto;
 }
@@ -1120,117 +1122,169 @@ html.cursor-away .cursor-dot {
   }
 }
 
-/* Contact */
-.contact__grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 3rem;
-  row-gap: 1.25rem;
-  align-items: end;
+/* Contact: a quiet footer. Hairline, name and place on the left, links on
+   the right, and a one-line Sanguine sign-up in small mono underneath. */
+.contact {
+  padding-top: clamp(2rem, 4vw, 3rem);
+  padding-bottom: 2rem;
 }
-
-.contact__grid .section__title {
-  grid-column: 1;
-  grid-row: 1;
-  margin-bottom: 0;
+.contact__inner {
+  border-top: 1px solid #e3e2dd;
+  padding-top: 1.75rem;
 }
-
-.contact__newsletter-title {
-  grid-column: 2;
-  grid-row: 1;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.contact__links {
-  grid-column: 1;
-  grid-row: 2;
+.contact__bar {
   display: flex;
-  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  align-self: start;
+  gap: 1rem 2rem;
 }
-
-.contact__grid #mlb2-44623520.ml-form-embedContainer {
-  grid-column: 2;
-  grid-row: 2;
-  width: 100% !important;
+.contact__id {
+  display: flex;
+  align-items: baseline;
+  gap: 1.1rem;
+  font-size: 1.05rem;
 }
-
-.contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper.embedForm {
+.contact__name {
+  color: var(--ink);
+  font-weight: 500;
+}
+.contact__place {
+  color: var(--mid-gray);
+}
+.contact__links {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-right: -10px;
+}
+.contact__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 1rem;
+  transition: background 0.2s ease;
+}
+.contact__icon svg {
+  width: 19px;
+  height: 19px;
+}
+.contact__icon:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.contact__notify {
+  margin-top: 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+}
+.contact__label {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1.6;
+  gap: 0.6rem;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mid-gray);
+}
+.contact__label::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b6897f;
+  flex-shrink: 0;
+  margin-top: 0.5em;
+}
+.contact #mlb2-44623520.ml-form-embedContainer {
+  display: block;
+  width: min(380px, 100%) !important;
+  margin: 0;
+}
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper.embedForm {
   max-width: 100%;
+  display: block !important;
 }
-
-.contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedContent {
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedContent {
   display: none;
 }
-
-.contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody {
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody {
   padding: 0;
 }
-
-@media (min-width: 901px) {
-  .contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody form {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-formContent {
-    margin: 0;
-    flex: 1 1 220px;
-  }
-
-  .contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-fieldRow {
-    margin: 0;
-  }
-
-  .contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-embedSubmit {
-    margin: 0;
-    float: none;
-    width: auto;
-    flex: 0 0 auto;
-  }
-
-  .contact__grid #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-embedSubmit button {
-    width: auto !important;
-    padding: 10px 24px !important;
-    white-space: nowrap;
-  }
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody form {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
-
-@media (max-width: 900px) {
-  .contact__grid {
-    grid-template-columns: 1fr;
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-formContent,
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-fieldRow {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-fieldRow input {
+  height: 34px;
+  padding: 0 2px !important;
+  border-width: 0 0 1px !important;
+  border-color: #d9d8d3 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace !important;
+  font-size: 0.8rem !important;
+  outline: none;
+}
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-fieldRow input:focus {
+  border-color: var(--ink) !important;
+}
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-embedSubmit {
+  margin: 0;
+  float: none;
+  width: auto;
+  flex: 0 0 auto;
+}
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-embedSubmit button.primary {
+  width: auto !important;
+  height: 34px;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--ink) !important;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace !important;
+  font-size: 0.72rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  white-space: nowrap;
+}
+.contact #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-embedSubmit button.primary:hover {
+  background: transparent !important;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.contact .ml-form-successBody {
+  padding: 0 !important;
+}
+.contact .ml-form-successContent h4,
+.contact .ml-form-successContent p {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace !important;
+  font-size: 0.72rem !important;
+  margin: 0 !important;
+}
+@media (max-width: 620px) {
+  .contact__bar {
+    flex-direction: column;
+    align-items: flex-start;
   }
-
-  .contact__grid .section__title,
-  .contact__newsletter-title,
-  .contact__links,
-  .contact__grid #mlb2-44623520.ml-form-embedContainer {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .contact__grid .section__title {
-    order: 0;
-  }
-
   .contact__links {
-    order: 1;
-  }
-
-  .contact__newsletter-title {
-    order: 2;
-    text-align: left;
-    text-align-last: auto;
-  }
-
-  .contact__grid #mlb2-44623520.ml-form-embedContainer {
-    order: 3;
-    width: 100% !important;
+    margin: 0 0 0 -10px;
   }
 }
 
@@ -1250,7 +1304,7 @@ html.cursor-away .cursor-dot {
   letter-spacing: normal !important;
 }
 #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper {
-  background-color: #f6f6f6;
+  background-color: transparent;
   border-width: 0px;
   border-color: transparent;
   border-radius: 4px;
@@ -1318,7 +1372,7 @@ html.cursor-away .cursor-dot {
 #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-fieldRow input {
   background-color: #ffffff !important;
   color: #1d1d1f !important;
-  border-color: #d6d6d6;
+  border-color: #d9d8d3;
   border-radius: 24px !important;
   border-style: solid !important;
   border-width: 1px !important;
@@ -1326,7 +1380,8 @@ html.cursor-away .cursor-dot {
   font-size: 14px !important;
   line-height: 21px !important;
   margin: 0;
-  padding: 10px 16px !important;
+  height: 48px;
+  padding: 0 20px !important;
   width: 100% !important;
   box-sizing: border-box !important;
   max-width: 100% !important;
@@ -1337,7 +1392,7 @@ html.cursor-away .cursor-dot {
   width: 100%;
 }
 #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-embedSubmit button {
-  background-color: #0071e3 !important;
+  background-color: var(--ink) !important;
   border: none !important;
   border-radius: 24px !important;
   box-shadow: none !important;
@@ -1347,8 +1402,8 @@ html.cursor-away .cursor-dot {
   font-size: 14px !important;
   font-weight: 700 !important;
   line-height: 21px !important;
-  height: auto;
-  padding: 10px !important;
+  height: 48px;
+  padding: 0 24px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
@@ -1356,7 +1411,7 @@ html.cursor-away .cursor-dot {
   display: none;
 }
 #mlb2-44623520.ml-form-embedContainer .ml-form-embedWrapper .ml-form-embedBody .ml-form-embedSubmit button:hover {
-  background-color: #0058b3 !important;
+  background-color: #3a3a3c !important;
 }
 .ml-form-embedSubmitLoad {
   display: inline-block;
@@ -3420,6 +3475,9 @@ body.is-dragging * {
 }
 .pkgame__screen {
   display: block;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   width: min(100%, 720px);
   aspect-ratio: 3 / 2;
   height: auto;
