@@ -1560,6 +1560,10 @@ html.at-hero body {
   container-type: inline-size;
   transition: grid-template-columns 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+/* While a card is being dragged the hand keeps up with it. */
+.best__grid.is-sorting {
+  transition-duration: 0.23s;
+}
 .slab {
   --fx: 50%;
   --fy: 50%;

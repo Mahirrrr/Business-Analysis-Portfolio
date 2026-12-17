@@ -72,8 +72,8 @@ function Slab({ project, onOpen, up, i, carried }) {
 
 // Width of one card, in columns: the others peek out from under it.
 const SPREAD = 3.2;
-// How long a card takes to slide one place while the hand reorders.
-const SLIDE_MS = 420;
+// How long a card takes to slide to its new place while the hand reorders.
+const SLIDE_MS = 230;
 
 // The hand of best-work cards that sits beside About Me. The pulled card's
 // column opens to a full card's width and the rest close to strips, so the
@@ -177,45 +177,41 @@ export default function BestHand({ items, onOpen }) {
     if (!d) return;
     d.x = x;
     d.y = y;
-    d.clone.style.left = `${x - d.gx}px`;
+    const left = x - d.gx;
+    d.clone.style.left = `${left}px`;
     d.clone.style.top = `${y - d.gy}px`;
-    // Where the card should go. Desktop: the hand's width split into equal
-    // places, so every place, the last included, is reachable without
-    // leaving the hand (the open layout shifts as cards move, so hit-testing
-    // the narrow strips left the far end out of reach). Phones: the card
-    // under the finger, with the row scrolling at the screen's edges.
+    // The empty slot opens right under the card you're holding: pick the
+    // place whose slot would start nearest the card's left edge. It depends
+    // only on where the card is, not on the shifting layout, so it never
+    // flip-flops and the drop lands where the card already is.
     const g = gridRef.current;
     if (!g) return;
     const gr = g.getBoundingClientRect();
-    let toPos = -1;
+    if (y < gr.top - 140 || y > gr.bottom + 140) return;
+    let toPos;
     if (getComputedStyle(g).display === 'grid') {
-      if (y < gr.top - 120 || y > gr.bottom + 120) return;
-      toPos = Math.max(0, Math.min(n - 1, Math.floor(((x - gr.left) / gr.width) * n)));
+      const col = gr.width / (n - 1 + SPREAD);
+      toPos = Math.round((left - gr.left) / col);
     } else {
-      for (const el of document.elementsFromPoint(x, y)) {
-        const s = el.closest?.('.slab');
-        if (s && g.contains(s)) {
-          toPos = [...g.querySelectorAll('.slab')].indexOf(s);
-          break;
-        }
-      }
+      // A plain row (narrow windows): count the cards whose middle is left
+      // of the held card's middle.
+      const mid = left + d.clone.offsetWidth / 2;
+      toPos = [...g.querySelectorAll('.slab')].filter((el) => {
+        if (Number(el.dataset.i) === d.idx) return false;
+        const r = el.getBoundingClientRect();
+        return r.left + r.width / 2 < mid;
+      }).length;
     }
-    const fromPos = [...g.querySelectorAll('.slab')].findIndex((el) => Number(el.dataset.i) === d.idx);
-    if (toPos < 0 || toPos === fromPos) return;
-    // One place at a time, and only once the last slide has finished, so
-    // the hand shuffles over visibly instead of jumping several cards.
-    const now = performance.now();
-    if (now < (d.lockUntil || 0)) return;
-    d.lockUntil = now + SLIDE_MS;
-    snapshot();
+    toPos = Math.max(0, Math.min(n - 1, toPos));
     setOrder((o) => {
-      const from = o.indexOf(d.idx);
-      const step = toPos > from ? 1 : -1;
-      const next = [...o];
-      [next[from], next[from + step]] = [next[from + step], next[from]];
+      if (o.indexOf(d.idx) === toPos) return o;
+      snapshot();
+      const next = o.filter((k) => k !== d.idx);
+      next.splice(toPos, 0, d.idx);
       return next;
     });
   };
+
 
   const drop = (cancel) => {
     const d = drag.current;
@@ -301,7 +297,7 @@ export default function BestHand({ items, onOpen }) {
         </p>
       </div>
       <div
-        className="best__grid"
+        className={`best__grid${carry >= 0 ? ' is-sorting' : ''}`}
         ref={gridRef}
         onPointerMove={pick}
         onPointerLeave={() => setUp(-1)}
