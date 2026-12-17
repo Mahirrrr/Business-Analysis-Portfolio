@@ -72,6 +72,8 @@ function Slab({ project, onOpen, up, i, carried }) {
 
 // Width of one card, in columns: the others peek out from under it.
 const SPREAD = 3.2;
+// How long a card takes to slide one place while the hand reorders.
+const SLIDE_MS = 420;
 
 // The hand of best-work cards that sits beside About Me. The pulled card's
 // column opens to a full card's width and the rest close to strips, so the
@@ -128,7 +130,7 @@ export default function BestHand({ items, onOpen }) {
       const dy = a.top - b.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
       el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
-        duration: 320,
+        duration: SLIDE_MS,
         easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       });
     });
@@ -189,10 +191,17 @@ export default function BestHand({ items, onOpen }) {
     }
     const to = target ? Number(target.dataset.i) : -1;
     if (to < 0 || to === d.idx) return;
+    // One place at a time, and only once the last slide has finished, so
+    // the hand shuffles over visibly instead of jumping several cards.
+    const now = performance.now();
+    if (now < (d.lockUntil || 0)) return;
+    d.lockUntil = now + SLIDE_MS;
     snapshot();
     setOrder((o) => {
-      const next = o.filter((k) => k !== d.idx);
-      next.splice(o.indexOf(to), 0, d.idx);
+      const from = o.indexOf(d.idx);
+      const step = o.indexOf(to) > from ? 1 : -1;
+      const next = [...o];
+      [next[from], next[from + step]] = [next[from + step], next[from]];
       return next;
     });
   };
