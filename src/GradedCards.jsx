@@ -179,18 +179,29 @@ export default function BestHand({ items, onOpen }) {
     d.y = y;
     d.clone.style.left = `${x - d.gx}px`;
     d.clone.style.top = `${y - d.gy}px`;
-    // Topmost card under the finger; the empty slot sits on top of its
-    // neighbours, so resting over it changes nothing (no flip-flopping).
-    let target = null;
-    for (const el of document.elementsFromPoint(x, y)) {
-      const s = el.closest?.('.slab');
-      if (s && gridRef.current?.contains(s)) {
-        target = s;
-        break;
+    // Where the card should go. Desktop: the hand's width split into equal
+    // places, so every place, the last included, is reachable without
+    // leaving the hand (the open layout shifts as cards move, so hit-testing
+    // the narrow strips left the far end out of reach). Phones: the card
+    // under the finger, with the row scrolling at the screen's edges.
+    const g = gridRef.current;
+    if (!g) return;
+    const gr = g.getBoundingClientRect();
+    let toPos = -1;
+    if (getComputedStyle(g).display === 'grid') {
+      if (y < gr.top - 120 || y > gr.bottom + 120) return;
+      toPos = Math.max(0, Math.min(n - 1, Math.floor(((x - gr.left) / gr.width) * n)));
+    } else {
+      for (const el of document.elementsFromPoint(x, y)) {
+        const s = el.closest?.('.slab');
+        if (s && g.contains(s)) {
+          toPos = [...g.querySelectorAll('.slab')].indexOf(s);
+          break;
+        }
       }
     }
-    const to = target ? Number(target.dataset.i) : -1;
-    if (to < 0 || to === d.idx) return;
+    const fromPos = [...g.querySelectorAll('.slab')].findIndex((el) => Number(el.dataset.i) === d.idx);
+    if (toPos < 0 || toPos === fromPos) return;
     // One place at a time, and only once the last slide has finished, so
     // the hand shuffles over visibly instead of jumping several cards.
     const now = performance.now();
@@ -199,7 +210,7 @@ export default function BestHand({ items, onOpen }) {
     snapshot();
     setOrder((o) => {
       const from = o.indexOf(d.idx);
-      const step = o.indexOf(to) > from ? 1 : -1;
+      const step = toPos > from ? 1 : -1;
       const next = [...o];
       [next[from], next[from + step]] = [next[from + step], next[from]];
       return next;

@@ -1615,10 +1615,9 @@ html.at-hero body {
   -webkit-touch-callout: none;
   pointer-events: none;
 }
+/* The carried card leaves nothing behind: its slot is simply empty. */
 .slab.is-carried {
-  opacity: 0.22;
-  filter: grayscale(1);
-  transition: opacity 0.2s ease;
+  visibility: hidden;
 }
 .slab-carry {
   position: fixed;
@@ -1627,12 +1626,15 @@ html.at-hero body {
   pointer-events: none;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
+/* Lifted: a little bigger and tilted, with a close contact shadow plus a
+   soft one underneath, like a card held just above the table. */
 .slab-carry.is-lifted {
-  transform: scale(1.04) rotate(-1.5deg);
+  transform: scale(1.03) rotate(-1.2deg);
   box-shadow:
     inset 0 1px 0 #fff,
     0 0 0 1px #cfcec8,
-    0 34px 60px -20px rgba(20, 20, 20, 0.45);
+    0 2px 6px rgba(20, 20, 20, 0.12),
+    0 14px 28px -10px rgba(20, 20, 20, 0.28);
 }
 .slab-carry.is-dropping {
   transform: none;
