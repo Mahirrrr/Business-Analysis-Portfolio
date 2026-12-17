@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CardMedia } from './Media.jsx';
 import { SanguineCover, BillSnagLogo } from './Sanguine.jsx';
 
@@ -108,6 +108,32 @@ export default function BestHand({ items, onOpen }) {
     if (i !== up) setUp(i);
   };
 
+  // Cards slide to their new places when the order changes, instead of
+  // jumping: remember where each was, then play the move from there.
+  const before = useRef(null);
+  const snapshot = () => {
+    const m = new Map();
+    gridRef.current?.querySelectorAll('.slab').forEach((el) => m.set(el.dataset.i, el.getBoundingClientRect()));
+    before.current = m;
+  };
+  useLayoutEffect(() => {
+    const m = before.current;
+    before.current = null;
+    if (!m || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gridRef.current?.querySelectorAll('.slab').forEach((el) => {
+      const a = m.get(el.dataset.i);
+      if (!a) return;
+      const b = el.getBoundingClientRect();
+      const dx = a.left - b.left;
+      const dy = a.top - b.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
+        duration: 320,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      });
+    });
+  }, [order]);
+
   const lift = (el, idx, x, y) => {
     const r = el.getBoundingClientRect();
     const clone = el.cloneNode(true);
@@ -163,6 +189,7 @@ export default function BestHand({ items, onOpen }) {
     }
     const to = target ? Number(target.dataset.i) : -1;
     if (to < 0 || to === d.idx) return;
+    snapshot();
     setOrder((o) => {
       const next = o.filter((k) => k !== d.idx);
       next.splice(o.indexOf(to), 0, d.idx);
@@ -176,7 +203,10 @@ export default function BestHand({ items, onOpen }) {
     drag.current = null;
     cancelAnimationFrame(d.raf);
     document.body.classList.remove('is-dragging');
-    if (cancel) setOrder(d.before);
+    if (cancel) {
+      snapshot();
+      setOrder(d.before);
+    }
     setTimeout(() => window.removeEventListener('click', d.eat, true), 0);
     // Fly into the slot once the hand has settled around it.
     requestAnimationFrame(() => {
@@ -252,8 +282,8 @@ export default function BestHand({ items, onOpen }) {
       <div className="best__head">
         <h3 className="best__title">Best work</h3>
         <p className="best__sub">
-          <span className="best__hint--hover">Hover to pull one out, hold to move it</span>
-          <span className="best__hint--touch">Swipe, tap to open, hold to move</span>
+          <span className="best__hint--hover">Hover to pull one out</span>
+          <span className="best__hint--touch">Swipe, tap one to open</span>
         </p>
       </div>
       <div
@@ -263,6 +293,7 @@ export default function BestHand({ items, onOpen }) {
         onPointerLeave={() => setUp(-1)}
         onPointerDown={onDown}
         onContextMenu={(e) => drag.current && e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
         style={{ '--spread': SPREAD, '--n': n, gridTemplateColumns: cols }}
       >
         {order.map((k, pos) => (

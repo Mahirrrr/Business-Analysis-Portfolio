@@ -1604,6 +1604,17 @@ html.at-hero body {
   -webkit-user-select: none;
   user-select: none;
 }
+/* Pictures inside a card are part of the card: no native image drag on
+   desktop and no image preview on a long press on phones, both of which
+   fought the hold-to-move. */
+.slab img,
+.slab video,
+.slab canvas,
+.slab svg {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
+}
 .slab.is-carried {
   opacity: 0.22;
   filter: grayscale(1);
