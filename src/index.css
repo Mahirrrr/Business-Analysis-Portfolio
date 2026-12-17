@@ -1560,10 +1560,6 @@ html.at-hero body {
   container-type: inline-size;
   transition: grid-template-columns 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-/* While a card is being dragged the hand keeps up with it. */
-.best__grid.is-sorting {
-  transition-duration: 0.23s;
-}
 .slab {
   --fx: 50%;
   --fy: 50%;
@@ -1597,50 +1593,6 @@ html.at-hero body {
 .slab:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
-}
-/* Hold to move: the card lifts into a floating copy; its slot stays as a
-   faint gap until it lands. */
-.slab {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-/* Pictures inside a card are part of the card: no native image drag on
-   desktop and no image preview on a long press on phones, both of which
-   fought the hold-to-move. */
-.slab img,
-.slab video,
-.slab canvas,
-.slab svg {
-  -webkit-user-drag: none;
-  -webkit-touch-callout: none;
-  pointer-events: none;
-}
-/* The carried card leaves nothing behind: its slot is simply empty. */
-.slab.is-carried {
-  visibility: hidden;
-}
-.slab-carry {
-  position: fixed;
-  z-index: 1000;
-  margin: 0;
-  pointer-events: none;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-/* Lifted: a little bigger and tilted, with a close contact shadow plus a
-   soft one underneath, like a card held just above the table. */
-.slab-carry.is-lifted {
-  transform: scale(1.03) rotate(-1.2deg);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 0 0 1px #cfcec8,
-    0 2px 6px rgba(20, 20, 20, 0.12),
-    0 14px 28px -10px rgba(20, 20, 20, 0.28);
-}
-.slab-carry.is-dropping {
-  transform: none;
-  transition: left 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-    width 0.3s ease, height 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
 }
 .slab__grade {
   display: flex;
