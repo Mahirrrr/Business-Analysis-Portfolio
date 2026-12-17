@@ -81,7 +81,7 @@ const SLIDE_MS = 420;
 export default function BestHand({ items, onOpen }) {
   const n = items.length;
   const [up, setUp] = useState(-1);
-  // Hold a card to pick it up (mouse or finger), carry it anywhere, and
+  // Hold a card to pick it up (mouse only), carry it anywhere, and
   // drop it on another card's place to reorder the hand. Elsewhere it
   // flies back to its slot.
   const [order, setOrder] = useState(() => items.map((_, i) => i));
@@ -244,11 +244,11 @@ export default function BestHand({ items, onOpen }) {
   };
 
   const onDown = (e) => {
-    if (e.button !== 0 || drag.current) return;
+    // Mouse only: on touch screens the row just swipes and taps.
+    if (e.pointerType !== 'mouse' || e.button !== 0 || drag.current) return;
     const el = e.target.closest('.slab');
     if (!el) return;
     const idx = Number(el.dataset.i);
-    const touch = e.pointerType !== 'mouse';
     const sx = e.clientX;
     const sy = e.clientY;
     let last = e;
@@ -258,34 +258,28 @@ export default function BestHand({ items, onOpen }) {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
-      window.removeEventListener('touchmove', still);
     };
     const go = () => {
       clearTimeout(t);
       t = 0;
       lift(el, idx, last.clientX, last.clientY);
       carryTo(last.clientX, last.clientY);
-      if (touch) navigator.vibrate?.(8);
     };
     const move = (ev) => {
       last = ev;
       if (drag.current) return carryTo(ev.clientX, ev.clientY);
-      const moved = Math.hypot(ev.clientX - sx, ev.clientY - sy);
-      if (touch && moved > 10) clear(); // a swipe through the row, not a hold
-      else if (!touch && moved > 6) go();
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) go();
     };
     const end = (ev) => {
       clear();
       if (drag.current) drop(ev.type === 'pointercancel');
     };
-    // Once a finger has lifted a card the page holds still under it.
-    const still = (ev) => drag.current && ev.cancelable && ev.preventDefault();
-    t = setTimeout(go, touch ? 380 : 260);
+    t = setTimeout(go, 260);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
-    window.addEventListener('touchmove', still, { passive: false });
   };
+
 
   useEffect(() => {
     const esc = (e) => e.key === 'Escape' && drag.current && drop(true);
